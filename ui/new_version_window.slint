@@ -17,7 +17,7 @@ export component NewVersionWindow inherits NiceWindow {
     // the window is not yet visible/focused the first time, and `forward-focus` only applies
     // the very first time the window ever receives focus.
     public function focus_open_release_button() {
-        open_release_button.set_focus();
+        open_release_button.focus();
     }
 
     in property <bool> auto_check_new_versions;

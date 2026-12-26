@@ -13,7 +13,7 @@ export component NiceSelect inherits FocusScope {
     in-out property <[UOptionData]> options <=> my_select.options;
 
     public function set_focus() {
-        my_select.set_focus();
+        my_select.focus();
     }
     
     key-pressed(event) => {

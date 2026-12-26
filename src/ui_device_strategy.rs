@@ -1,6 +1,6 @@
 use log::trace;
 use slint::ModelRc;
-use simonor::{DeviceType, IMidiManager, MidiDeviceStrategy, MidiInputStrategy, MidiOutputStrategy};
+use simonor::{DeviceType, IMidiConnector, MidiConnectionStrategy, MidiDeviceStrategy, MidiInputStrategy, MidiOutputStrategy};
 use simonor::{IIo, MidiDesktopSettings};
 use crate::{UOptionData, MainWindow, SlintMessageType};
 
@@ -9,7 +9,7 @@ use crate::{UOptionData, MainWindow, SlintMessageType};
 pub trait UiDeviceStrategy: Send + Sync {
     fn device_type(&self) -> &DeviceType;
     fn midi_strategy(&self) -> &dyn MidiDeviceStrategy;
-    fn io<'a>(&self, midi: &'a dyn IMidiManager) -> &'a dyn IIo;
+    fn io<'a>(&self, midi: &'a dyn IMidiConnector) -> &'a dyn IIo;
 
     /// Makes a clone of the current strategy that needs to be used when cross-threading.
     /// The code is the same for all strategies. But the compiler does not allow it to be
@@ -33,12 +33,12 @@ pub trait UiDeviceStrategy: Send + Sync {
 
 #[derive(Clone)]
 pub struct UiInputStrategy {
-    midi_strategy: Box<dyn MidiDeviceStrategy>,
+    midi_strategy: MidiInputStrategy,
 }
 
 impl UiInputStrategy {
     pub fn new() -> Self {
-        Self { midi_strategy: Box::new(MidiInputStrategy::new()) }
+        Self { midi_strategy: MidiInputStrategy::new() }
     }
 }
 
@@ -48,10 +48,10 @@ impl UiDeviceStrategy for UiInputStrategy {
     }
 
     fn midi_strategy(&self) -> &dyn MidiDeviceStrategy {
-        &*self.midi_strategy
+        &self.midi_strategy
     }
 
-    fn io<'a>(&self, midi: &'a dyn IMidiManager) -> &'a dyn IIo {
+    fn io<'a>(&self, midi: &'a dyn IMidiConnector) -> &'a dyn IIo {
         self.midi_strategy.io(midi)
     }
 
@@ -114,12 +114,12 @@ impl UiDeviceStrategy for UiInputStrategy {
 
 #[derive(Clone)]
 pub struct UiOutputStrategy {
-    midi_strategy: Box<dyn MidiDeviceStrategy>,
+    midi_strategy: MidiOutputStrategy,
 }
 
 impl UiOutputStrategy {
     pub fn new() -> Self {
-        Self { midi_strategy: Box::new(MidiOutputStrategy::new()) }
+        Self { midi_strategy: MidiOutputStrategy::new() }
     }
 }
 
@@ -129,10 +129,10 @@ impl UiDeviceStrategy for UiOutputStrategy {
     }
 
     fn midi_strategy(&self) -> &dyn MidiDeviceStrategy {
-        &*self.midi_strategy
+        &self.midi_strategy
     }
 
-    fn io<'a>(&self, midi: &'a dyn IMidiManager) -> &'a dyn IIo {
+    fn io<'a>(&self, midi: &'a dyn IMidiConnector) -> &'a dyn IIo {
         self.midi_strategy.io(midi)
     }
 

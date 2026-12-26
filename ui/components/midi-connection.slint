@@ -26,7 +26,7 @@ export component MidiConnection inherits VerticalLayout {
     callback refresh-devices();
     public function focus-select() {
         show-focus-highlight = true;
-        devices-select.set-focus();
+        devices-select.focus();
     }
     public function clear-focus-highlight() {
         show-focus-highlight = false;

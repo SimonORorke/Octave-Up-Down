@@ -2,7 +2,7 @@ use std::error::Error;
 // use log::{debug};
 use log::{trace};
 use serde::{Serialize, Deserialize};
-use simonor::{MidiDesktopSettings, PathFinder, SettingsFileIo};
+use simonor::{DesktopSettings, MidiDesktopSettings, PathFinder, SettingsFileIo};
 use app_info::APP_TITLE;
 use crate::{CcNoRangeDefaults, CcNoRangeGetters, CcNoRangeSetters};
 
@@ -46,7 +46,7 @@ impl Settings {
 }
 impl ISettings for Settings {}
 
-impl MidiDesktopSettings for Settings {
+impl DesktopSettings for Settings {
     fn auto_check_new_versions(&self) -> bool { self.auto_check_new_versions }
 
     fn set_auto_check_new_versions(&mut self, value: bool) {
@@ -79,22 +79,6 @@ impl MidiDesktopSettings for Settings {
         self.colour_scheme = value;
     }
 
-    fn midi_input_device(&self) -> &str {
-        &self.midi_input_device
-    }
-
-    fn set_midi_input_device(&mut self, value: &str) {
-        self.midi_input_device = value.into();
-    }
-
-    fn midi_output_device(&self) -> &str {
-        &self.midi_output_device
-    }
-
-    fn set_midi_output_device(&mut self, value: &str) {
-        self.midi_output_device = value.into();
-    }
-
     fn read_from_file(&mut self) -> Result<(), Box<dyn Error>> {
         if let Some(settings) = self.io.read_from_file::<Settings>()? {
             self.auto_check_new_versions = settings.auto_check_new_versions;
@@ -124,6 +108,24 @@ impl MidiDesktopSettings for Settings {
     /// Replaces the default system path finder for testing.
     fn set_system_path_finder(&mut self, path_finder: Box<dyn PathFinder>) {
         self.io.set_system_path_finder(path_finder);
+    }
+}
+
+impl MidiDesktopSettings for Settings {
+    fn midi_input_device(&self) -> &str {
+        &self.midi_input_device
+    }
+
+    fn set_midi_input_device(&mut self, value: &str) {
+        self.midi_input_device = value.into();
+    }
+
+    fn midi_output_device(&self) -> &str {
+        &self.midi_output_device
+    }
+
+    fn set_midi_output_device(&mut self, value: &str) {
+        self.midi_output_device = value.into();
     }
 }
 

@@ -2,15 +2,15 @@ use std::error::Error;
 use std::sync::{Arc, Mutex, Weak};
 // use log::{debug};
 use log::{trace};
-use simonor::{IMidiHub, IMidiSender, MidiHub, MidiSender, ReleaseInfo,
-              SharedMidiHub, SharedMidiSender, SharedReleaseInfo, SharedOutput, VersionChecker};
+use simonor::{IMidiConnector, IMidiSender, MidiConnector, MidiSender, ReleaseInfo,
+              SharedMidiConnector, SharedMidiSender, SharedReleaseInfo, SharedOutput, VersionChecker};
 use app_info::{APP_TITLE, RELEASES_LINK, VERSION};
 use crate::{ColourScheme, IMidiProcessor, ISettings, IUiMethods, MidiProcessor,
             Presentation, Settings,
             SharedMidiProcessor, UiDeviceStrategy, UiInputStrategy, UiOutputStrategy};
 
 pub struct Presenter {
-    midi_hub: SharedMidiHub,
+    midi_connector: SharedMidiConnector,
     midi_processor: SharedMidiProcessor,
     presentation: Presentation,
     presenter_weak: Weak<Mutex<Presenter>>,
@@ -27,10 +27,10 @@ impl Presenter {
         let midi_processor: SharedMidiProcessor =
             Arc::new(Mutex::new(Box::new(
                 MidiProcessor::new(midi_sender.clone())) as Box<dyn IMidiProcessor>));
-        let midi_hub: SharedMidiHub =
-            Arc::new(Mutex::new(Box::new(MidiHub::new(
+        let midi_connector: SharedMidiConnector =
+            Arc::new(Mutex::new(Box::new(MidiConnector::new(
                 output.clone(), midi_processor.clone()))
-                as Box<dyn IMidiHub + Send>));
+                as Box<dyn IMidiConnector + Send>));
         let presentation = Presentation::new(callbacks);
         let presenter_weak: Weak<Mutex<Presenter>> = Weak::new();
         let release_info: SharedReleaseInfo =
@@ -38,7 +38,7 @@ impl Presenter {
                 APP_TITLE.into(), RELEASES_LINK.into()))));
         let settings: Box<dyn ISettings> = Box::new(Settings::new());
         Self {
-            midi_hub,
+            midi_connector,
             midi_processor,
             presentation,
             presenter_weak,
@@ -90,7 +90,7 @@ impl Presenter {
             self.find_new_version(true, &ignore_version);
         }
         trace!("init: Getting midi");
-        let mut midi = self.midi_hub.lock().unwrap();
+        let mut midi = self.midi_connector.lock().unwrap();
         midi.init(&input_device_name, &output_device_name);
         drop(midi); // Release MIDI lock before calling device_names which needs to acquire it
         let input_strategy = UiInputStrategy::new();
@@ -130,7 +130,7 @@ impl Presenter {
 
     pub fn close(&mut self, main_window_x: i32, main_window_y: i32, 
                  colour_scheme: ColourScheme) -> Result<(), Box<dyn Error>> {
-        self.midi_hub.lock().unwrap_or_else(|e| e.into_inner()).close();
+        self.midi_connector.lock().unwrap_or_else(|e| e.into_inner()).close();
         self.settings.set_main_window_x(main_window_x);
         self.settings.set_main_window_y(main_window_y);
         self.settings.set_colour_scheme(colour_scheme as u8);
@@ -143,7 +143,7 @@ impl Presenter {
 
     fn connect_initial_device(&mut self, device_strategy: &dyn UiDeviceStrategy) {
         trace!("connect_initial_device: {:?}", device_strategy.device_type());
-        let shared_midi = self.midi_hub.clone();
+        let shared_midi = self.midi_connector.clone();
         let maybe_index = {
             let midi = shared_midi.lock().unwrap();
             midi.io(device_strategy.midi_strategy()).device().as_ref()
@@ -153,7 +153,7 @@ impl Presenter {
             trace!("connect_initial_device: Setting selected port index to {}", index);
             self.presentation.set_selected_device_index(index, device_strategy);
             self.connect_selected_device(&shared_midi, device_strategy);
-            if self.midi_hub.lock().unwrap().are_devices_connected() {
+            if self.midi_connector.lock().unwrap().are_devices_connected() {
                 self.presentation.midi_connected();
             }
         } else {
@@ -165,7 +165,7 @@ impl Presenter {
 
     pub fn connect_new_device(&mut self, device_strategy: &dyn UiDeviceStrategy) {
         trace!("connect_new_device: {:?}", device_strategy.device_type());
-        let shared_midi = self.midi_hub.clone();
+        let shared_midi = self.midi_connector.clone();
         let device_strategy = device_strategy.clone_box();
         trace!("connect_new_device: Connecting selected port");
         self.connect_selected_device(&shared_midi, &*device_strategy);
@@ -181,7 +181,7 @@ impl Presenter {
         trace!("connect_new_device: Done");
     }
 
-    fn connect_selected_device(&mut self, shared_midi: &SharedMidiHub,
+    fn connect_selected_device(&mut self, shared_midi: &SharedMidiConnector,
                                device_strategy: &dyn UiDeviceStrategy) {
         trace!("connect_selected_device: {:?}", device_strategy.device_type());
         let index = self.presentation.get_selected_device_index(device_strategy);
@@ -220,7 +220,7 @@ impl Presenter {
     }
 
     fn device_names(&self, device_strategy: &dyn UiDeviceStrategy) -> Vec<String> {
-        self.midi_hub.lock().unwrap().io(device_strategy.midi_strategy()).device_names()
+        self.midi_connector.lock().unwrap().io(device_strategy.midi_strategy()).device_names()
     }
 
     fn find_new_version(&mut self, auto_check_new_versions: bool, ignore_version: &str) -> bool {
@@ -239,7 +239,7 @@ impl Presenter {
     pub fn refresh_devices(&mut self, device_strategy: &dyn UiDeviceStrategy) {
         let device_strategy = device_strategy.clone_box();
         let device_name = device_strategy.device_setting(&*self.settings).to_string();
-        self.midi_hub.lock().unwrap().refresh_devices(&device_name, device_strategy.midi_strategy());
+        self.midi_connector.lock().unwrap().refresh_devices(&device_name, device_strategy.midi_strategy());
         self.presentation.set_devices_model(&self.device_names(&*device_strategy), &*device_strategy);
         self.presentation.no_device_connected(&*device_strategy);
         self.presentation.show_warning(device_strategy.msg_refreshed_reconnect());
